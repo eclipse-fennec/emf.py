@@ -1,0 +1,10 @@
+"""Shared XML/XMI namespace constants (mirrors XMLHandler.ts)."""
+
+XSI_URI = "http://www.w3.org/2001/XMLSchema-instance"
+XMI_URI = "http://www.omg.org/XMI"
+XML_NS = "xmlns"
+TYPE_ATTRIB = "type"
+NIL_ATTRIB = "nil"
+SCHEMA_LOCATION_ATTRIB = "schemaLocation"
+HREF_ATTRIB = "href"
+ID_ATTRIB = "id"

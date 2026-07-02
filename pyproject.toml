@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "emf"
+version = "0.1.0.dev0"
+description = "Eclipse EMF / Ecore for Python — a port of the EMF Core metamodel and runtime"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "EPL-2.0"
+authors = [
+    { name = "Data In Motion Consulting GmbH" },
+    { name = "Software Hochstein GmbH" },
+]
+keywords = ["emf", "eclipse", "modeling", "ecore", "metamodel"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = []
+
+[project.optional-dependencies]
+lxml = ["lxml>=5.0"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/eclipse-fennec/emf.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/emf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+
+[tool.ruff]
+src = ["src", "tests"]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["emf"]
+strict = true
+warn_unused_ignores = true
