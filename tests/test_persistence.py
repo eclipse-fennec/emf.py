@@ -17,6 +17,7 @@ from emf import (
     EClass,
     EcoreDataTypes,
     EObject,
+    EOperation,
     EPackage,
     EProxyImpl,
     EReference,
@@ -160,6 +161,39 @@ class TestCrossResource:
         # mary is in another (unloaded) resource → child is a proxy
         child = loaded.get_contents().get(0).e_get(m.children).get(0)
         assert isinstance(child, EProxyImpl)
+
+
+class TestOperationReference:
+    """Regression for issue #4: a saved href to a nested EOperation
+    (``http://mypack#//Person/leave``) must resolve back to the operation
+    itself, not to its containing ``Person`` classifier."""
+
+    def test_save_and_reload_operation_reference(self, m: PersistenceModel) -> None:
+        leave = EOperation("leave")
+        m.Person.e_operations.add(leave)
+
+        e_operation_class = get_ecore_package().get_e_classifier("EOperation")
+        favorite_operation = EReference("favoriteOperation", e_operation_class)
+        m.Car.e_structural_features.add(favorite_operation)
+
+        herbie = m.new_car("vw")
+        herbie.e_set(favorite_operation, leave)
+
+        res = m.resource("test://car.xmi")
+        res.get_contents().add(herbie)
+        xml = res.save_to_string()
+        assert "http://mypack#//Person/leave" in xml
+
+        load_rs = BasicResourceSet()
+        load_rs.get_package_registry().set("http://mypack", m.pack)
+        load_rs.get_package_registry().set(ECORE_NS_URI, get_ecore_package())
+        loaded = XMIResource(URI.create_uri("test://car.xmi"))
+        loaded.set_resource_set(load_rs)
+        loaded.load_from_string(xml)
+        assert loaded.get_errors() == []
+
+        loaded_car = loaded.get_contents().get(0)
+        assert loaded_car.e_get(favorite_operation) is leave
 
 
 class TestEmptyAndNull:
