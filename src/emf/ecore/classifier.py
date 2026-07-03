@@ -103,6 +103,31 @@ class _StructuralFeaturesEList(EList[EStructuralFeature]):
         super()._did_clear(old_data)
 
 
+class _OperationsEList(EList["EOperation"]):
+    """The containment list backing ``EClass.e_operations``.
+
+    Maintains the inverse ``operation.e_containing_class`` link.
+    """
+
+    def _did_add(self, index: int, element: EOperation) -> None:
+        element._e_containing_class = self._owner  # type: ignore[assignment]
+        super()._did_add(index, element)
+
+    def _did_add_many(self, index: int, elements: list[EOperation]) -> None:
+        for element in elements:
+            element._e_containing_class = self._owner  # type: ignore[assignment]
+        super()._did_add_many(index, elements)
+
+    def _did_remove(self, index: int, element: EOperation) -> None:
+        element._e_containing_class = None
+        super()._did_remove(index, element)
+
+    def _did_clear(self, old_data: list[EOperation]) -> None:
+        for element in old_data:
+            element._e_containing_class = None
+        super()._did_clear(old_data)
+
+
 class EClass(EClassifier):
     """A modeled class: features, operations, and multiple inheritance."""
 
@@ -120,7 +145,7 @@ class EClass(EClassifier):
         self._interface = False
         self._e_super_types: list[EClass] = []
         self._e_structural_features: _StructuralFeaturesEList = _StructuralFeaturesEList(self)
-        self._e_operations: EList[EOperation] = EList(self)
+        self._e_operations: _OperationsEList = _OperationsEList(self)
 
     @property
     def abstract(self) -> bool:
