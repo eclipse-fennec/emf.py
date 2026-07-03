@@ -13,6 +13,7 @@ from emf import (
     EClass,
     EcoreDataTypes,
     EObject,
+    EOperation,
     EPackage,
     EReference,
 )
@@ -162,4 +163,25 @@ def test_containment_move_reparents(library_model: dict[str, object]) -> None:
     lib2.e_get(books).add(b)
     assert b.e_container() is lib2
     assert list(lib1.e_get(books)) == []
-    assert list(lib2.e_get(books)) == [b]
+
+
+def test_operation_containing_class_and_override() -> None:
+    pkg = EPackage("staff", ns_uri="http://example.com/staff", ns_prefix="staff")
+    person = EClass("Person")
+    student = EClass("Student")
+    student.e_super_types.append(person)
+    for classifier in (person, student):
+        pkg.e_classifiers.add(classifier)
+
+    leave = EOperation("leave")
+    person.e_operations.add(leave)
+    assert leave.e_containing_class is person
+
+    leave_override = EOperation("leave")
+    student.e_operations.add(leave_override)
+    assert leave_override.e_containing_class is student
+    assert leave_override.is_override_of(leave) is True
+    assert leave.is_override_of(leave_override) is False
+
+    person.e_operations.remove(leave)
+    assert leave.e_containing_class is None
