@@ -14,6 +14,7 @@ from emf.ecore.factory import EFactory
 from emf.ecore.feature import EReference
 from emf.registry.package_registry import PackageRegistry
 from emf.resource.eproxy import EProxyImpl
+from emf.resource.resource_set import resolve_name_path
 from emf.resource.uri import URI
 from emf.serialization.xmi.constants import (
     HREF_ATTRIB,
@@ -446,24 +447,10 @@ class XMLHandler:
         classifier = resolve_classifier_in_package(pkg, path)
         if classifier is not None:
             return classifier
-        segments = path.split("/")
-        if len(segments) >= 2:
-            current = pkg
-            for name in segments[:-2]:
-                found = None
-                for sub in current.e_subpackages:
-                    if sub.name == name:
-                        found = sub
-                        break
-                if found is None:
-                    return None
-                current = found
-            classifier = current.get_e_classifier(segments[-2])
-            if isinstance(classifier, EClass):
-                feature = classifier.get_e_structural_feature(segments[-1])
-                if feature is not None:
-                    return feature
-        return None
+        # Not a bare classifier path (e.g. subpackage traversal doesn't match) —
+        # fall back to a generic named-child walk, which also covers nested
+        # structural features and operations (``//Person/leave``).
+        return resolve_name_path(pkg, path.split("/"))
 
     def _get_factory_for_prefix(self, prefix: str) -> EFactory | None:
         factory = self.prefixes_to_factories.get(prefix)

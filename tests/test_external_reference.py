@@ -6,7 +6,13 @@ from emf import (
     ECORE_NS_URI,
     URI,
     BasicResourceSet,
+    EAttribute,
+    EClass,
+    EcoreDataTypes,
+    EOperation,
+    EPackage,
     PackageRegistry,
+    XMIResource,
     get_ecore_package,
 )
 
@@ -61,3 +67,61 @@ def test_resolve_edatatype_via_fragment_path() -> None:
     resolved = rs.get_e_object(URI.create_uri(ECORE_NS_URI + "#//EInt"), True)
     assert resolved is not None
     assert resolved.name == "EInt"  # type: ignore[attr-defined]
+
+
+def test_resolve_nested_operation_via_fragment_path() -> None:
+    """Regression for issue #4: ``//Person/leave`` must resolve to the
+    operation, not silently stop at the ``Person`` classifier."""
+    pkg = EPackage("domain", ns_uri="http://example.com/domain", ns_prefix="domain")
+    person = EClass("Person")
+    leave = EOperation("leave")
+    person.e_operations.add(leave)
+    pkg.e_classifiers.add(person)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/domain", pkg)
+
+    resolved = rs.get_e_object(URI.create_uri("http://example.com/domain#//Person/leave"), True)
+    assert resolved is leave
+
+    # The single-segment case must keep resolving the classifier itself.
+    resolved_classifier = rs.get_e_object(
+        URI.create_uri("http://example.com/domain#//Person"), True
+    )
+    assert resolved_classifier is person
+
+
+def test_resolve_nested_structural_feature_via_fragment_path() -> None:
+    pkg = EPackage("domain2", ns_uri="http://example.com/domain2", ns_prefix="domain2")
+    person = EClass("Person")
+    name = EAttribute("name", EcoreDataTypes.EString)
+    person.e_structural_features.add(name)
+    pkg.e_classifiers.add(person)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/domain2", pkg)
+
+    resolved = rs.get_e_object(
+        URI.create_uri("http://example.com/domain2#//Person/name"), True
+    )
+    assert resolved is name
+
+
+def test_prefers_real_resource_over_synthetic_wrapper() -> None:
+    """Regression for issue #4: a registered package already backed by a real,
+    tracked resource must resolve through that resource (whose fragment
+    resolution supports full containment traversal) rather than through a
+    freshly fabricated ``SyntheticPackageResource``."""
+    pkg = EPackage("domain3", ns_uri="http://example.com/domain3", ns_prefix="domain3")
+    person = EClass("Person")
+    pkg.e_classifiers.add(person)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/domain3", pkg)
+
+    real = XMIResource(URI.create_uri("test://domain3.ecore"))
+    real.set_resource_set(rs)
+    real.get_contents().add(pkg)
+
+    resource = rs.get_resource(URI.create_uri("http://example.com/domain3"), False)
+    assert resource is real

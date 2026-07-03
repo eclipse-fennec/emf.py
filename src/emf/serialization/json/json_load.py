@@ -15,6 +15,7 @@ from emf.ecore.classifier import EClass, EDataType
 from emf.ecore.feature import EAttribute, EReference
 from emf.registry.package_registry import PackageRegistry
 from emf.resource.eproxy import EProxyImpl
+from emf.resource.resource_set import resolve_name_path
 from emf.resource.uri import URI
 
 if TYPE_CHECKING:
@@ -219,8 +220,7 @@ class JSONLoad:
         path = fragment.lstrip("/")
         if not path:
             return pkg
-        classifier_name = path.split("/")[0]
-        return pkg.get_e_classifier(classifier_name)
+        return resolve_name_path(pkg, path.split("/"))
 
     def _create_proxy(self, feature: EReference, uri_value: str) -> EObject | None:
         assert self._resource is not None

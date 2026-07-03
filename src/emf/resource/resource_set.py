@@ -24,6 +24,27 @@ if TYPE_CHECKING:
     from emf.ecore.package import EPackage
 
 
+def resolve_name_path(container: EObject, segments: list[str]) -> EObject | None:
+    """Walk ``segments`` as successive named children of ``container``.
+
+    Generalizes across packages (subpackages/classifiers), classes (structural
+    features/operations), and enums (literals) by matching each segment
+    against ``child.name`` over ``current.e_contents()`` — the same containment
+    walk :meth:`BasicResource.get_e_object` already uses for real resources.
+    """
+    current: EObject | None = container
+    for segment in segments:
+        if current is None:
+            return None
+        found = None
+        for child in current.e_contents():
+            if getattr(child, "name", None) == segment:
+                found = child
+                break
+        current = found
+    return current
+
+
 class URIConverter(ABC):
     """Normalizes URIs (stream/IO operations land with the serialization phases)."""
 
@@ -128,7 +149,24 @@ class BasicResourceSet(ResourceSet):
     def _delegated_get_resource(self, uri: URI, load_on_demand: bool) -> Resource | None:
         package = self._package_registry.get_e_package(str(uri))
         if package is not None:
+            real = self._find_resource_containing(package)
+            if real is not None:
+                return real
             return self._create_synthetic_resource_for_package(package, uri)
+        return None
+
+    def _find_resource_containing(self, package: EPackage) -> Resource | None:
+        """Prefer a real, already-tracked resource that holds ``package``.
+
+        A real :class:`BasicResource` resolves fragments via full containment
+        traversal (see ``get_e_object``), so it must win over fabricating a
+        :class:`SyntheticPackageResource` wrapper for the same package.
+        """
+        for resource in self._resources:
+            if isinstance(resource, SyntheticPackageResource):
+                continue
+            if package in resource.get_contents():
+                return resource
         return None
 
     def _create_synthetic_resource_for_package(
@@ -216,9 +254,7 @@ class SyntheticPackageResource(Resource):
         path = uri_fragment.lstrip("/")
         if not path:
             return self.synthetic_package
-        classifier_name = path.split("/")[0]
-        classifier = self.synthetic_package.get_e_classifier(classifier_name)
-        return classifier
+        return resolve_name_path(self.synthetic_package, path.split("/"))
 
     def get_uri_fragment(self, e_object: EObject) -> str:
         if e_object is self.synthetic_package:
