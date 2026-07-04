@@ -28,6 +28,11 @@ class _ClassifiersEList(EList[EClassifier]):
             element._e_package = self._owner  # type: ignore[assignment]
         super()._did_add_many(index, elements)
 
+    def _did_set(self, index: int, new_element: EClassifier, old_element: EClassifier) -> None:
+        old_element._e_package = None
+        new_element._e_package = self._owner  # type: ignore[assignment]
+        super()._did_set(index, new_element, old_element)
+
     def _did_remove(self, index: int, element: EClassifier) -> None:
         element._e_package = None
         super()._did_remove(index, element)
@@ -49,6 +54,11 @@ class _SubpackagesEList(EList["EPackage"]):
         for element in elements:
             element._e_super_package = self._owner  # type: ignore[assignment]
         super()._did_add_many(index, elements)
+
+    def _did_set(self, index: int, new_element: EPackage, old_element: EPackage) -> None:
+        old_element._e_super_package = None
+        new_element._e_super_package = self._owner  # type: ignore[assignment]
+        super()._did_set(index, new_element, old_element)
 
     def _did_remove(self, index: int, element: EPackage) -> None:
         element._e_super_package = None

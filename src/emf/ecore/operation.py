@@ -134,10 +134,15 @@ class EOperation(ENamedElement):
     def is_override_of(self, some_operation: EOperation) -> bool:
         if self.name != some_operation.name:
             return False
-        if len(self._e_parameters) != len(some_operation.e_parameters):
-            return False
         own_class = self._e_containing_class
         other_class = some_operation.e_containing_class
         if own_class is None or other_class is None:
             return False
-        return other_class.is_super_type_of(own_class) and other_class is not own_class
+        if not (other_class.is_super_type_of(own_class) and other_class is not own_class):
+            return False
+        if len(self._e_parameters) != len(some_operation.e_parameters):
+            return False
+        for own_param, other_param in zip(self._e_parameters, some_operation.e_parameters):
+            if own_param.e_type is not other_param.e_type:
+                return False
+        return True

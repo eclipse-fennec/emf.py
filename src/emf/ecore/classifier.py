@@ -93,6 +93,11 @@ class _StructuralFeaturesEList(EList[EStructuralFeature]):
             element._e_containing_class = self._owner  # type: ignore[assignment]
         super()._did_add_many(index, elements)
 
+    def _did_set(self, index: int, new_element: EStructuralFeature, old_element: EStructuralFeature) -> None:
+        old_element._e_containing_class = None
+        new_element._e_containing_class = self._owner  # type: ignore[assignment]
+        super()._did_set(index, new_element, old_element)
+
     def _did_remove(self, index: int, element: EStructuralFeature) -> None:
         element._e_containing_class = None
         super()._did_remove(index, element)
@@ -117,6 +122,11 @@ class _OperationsEList(EList["EOperation"]):
         for element in elements:
             element._e_containing_class = self._owner  # type: ignore[assignment]
         super()._did_add_many(index, elements)
+
+    def _did_set(self, index: int, new_element: EOperation, old_element: EOperation) -> None:
+        old_element._e_containing_class = None
+        new_element._e_containing_class = self._owner  # type: ignore[assignment]
+        super()._did_set(index, new_element, old_element)
 
     def _did_remove(self, index: int, element: EOperation) -> None:
         element._e_containing_class = None
@@ -255,6 +265,12 @@ class EClass(EClassifier):
             result.extend(sup.e_operations)
         result.extend(self._e_operations)
         return result
+
+    def get_e_operation(self, name: str) -> EOperation | None:
+        for op in self.e_all_operations():
+            if op.name == name:
+                return op
+        return None
 
     # ----- classifier ------------------------------------------------------
 
