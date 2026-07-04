@@ -45,6 +45,15 @@ def resolve_name_path(container: EObject, segments: list[str]) -> EObject | None
     return current
 
 
+def _metamodel_container(obj: Any) -> Any:
+    """Walk up one level in the metamodel containment hierarchy."""
+    for attr in ("e_containing_class", "e_enum", "e_package", "e_super_package"):
+        parent = getattr(obj, attr, None)
+        if parent is not None:
+            return parent
+    return None
+
+
 class URIConverter(ABC):
     """Normalizes URIs (stream/IO operations land with the serialization phases)."""
 
@@ -259,10 +268,16 @@ class SyntheticPackageResource(Resource):
     def get_uri_fragment(self, e_object: EObject) -> str:
         if e_object is self.synthetic_package:
             return "/"
-        for classifier in self.synthetic_package.e_classifiers:
-            if classifier is e_object:
-                return "//" + (classifier.name or "")
-        return ""
+        segments: list[str] = []
+        current: Any = e_object
+        while current is not None and current is not self.synthetic_package:
+            segments.append(getattr(current, "name", None) or "")
+            parent = _metamodel_container(current)
+            current = parent
+        if current is not self.synthetic_package:
+            return ""
+        segments.reverse()
+        return "//" + "/".join(segments)
 
     def save(self, options: dict[str, Any] | None = None) -> None:
         pass

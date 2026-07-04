@@ -185,3 +185,96 @@ def test_operation_containing_class_and_override() -> None:
 
     person.e_operations.remove(leave)
     assert leave.e_containing_class is None
+
+
+def test_is_override_of_checks_parameter_types() -> None:
+    """Issue #6: is_override_of must check parameter type conformance."""
+    from emf.ecore.operation import EParameter
+
+    pkg = EPackage("test", ns_uri="http://example.com/test", ns_prefix="test")
+    base = EClass("Base")
+    derived = EClass("Derived")
+    derived.e_super_types.append(base)
+    pkg.e_classifiers.add(base)
+    pkg.e_classifiers.add(derived)
+
+    op_base = EOperation("doWork")
+    p1 = EParameter("arg", EcoreDataTypes.EString)
+    op_base.e_parameters.add(p1)
+    base.e_operations.add(op_base)
+
+    # Same name, same param type → override
+    op_same = EOperation("doWork")
+    p2 = EParameter("arg", EcoreDataTypes.EString)
+    op_same.e_parameters.add(p2)
+    derived.e_operations.add(op_same)
+    assert op_same.is_override_of(op_base) is True
+
+    # Same name, different param type → NOT an override
+    derived.e_operations.remove(op_same)
+    op_diff = EOperation("doWork")
+    p3 = EParameter("arg", EcoreDataTypes.EInt)
+    op_diff.e_parameters.add(p3)
+    derived.e_operations.add(op_diff)
+    assert op_diff.is_override_of(op_base) is False
+
+
+def test_operation_set_replaces_inverse() -> None:
+    """Issue #7: list.set() must update e_containing_class on both old and new."""
+    cls = EClass("Foo")
+    op_old = EOperation("old")
+    op_new = EOperation("new")
+
+    cls.e_operations.add(op_old)
+    assert op_old.e_containing_class is cls
+
+    cls.e_operations.set(0, op_new)
+    assert op_old.e_containing_class is None
+    assert op_new.e_containing_class is cls
+
+
+def test_structural_feature_set_replaces_inverse() -> None:
+    """Issue #7: list.set() must update e_containing_class on both old and new."""
+    cls = EClass("Foo")
+    attr_old = EAttribute("old", EcoreDataTypes.EString)
+    attr_new = EAttribute("new", EcoreDataTypes.EInt)
+
+    cls.e_structural_features.add(attr_old)
+    assert attr_old.e_containing_class is cls
+
+    cls.e_structural_features.set(0, attr_new)
+    assert attr_old.e_containing_class is None
+    assert attr_new.e_containing_class is cls
+
+
+def test_classifier_set_replaces_package_inverse() -> None:
+    """Issue #7: e_classifiers.set() must update e_package on both old and new."""
+    pkg = EPackage("test", ns_uri="http://example.com/test", ns_prefix="test")
+    cls_old = EClass("Old")
+    cls_new = EClass("New")
+
+    pkg.e_classifiers.add(cls_old)
+    assert cls_old.e_package is pkg
+
+    pkg.e_classifiers.set(0, cls_new)
+    assert cls_old.e_package is None
+    assert cls_new.e_package is pkg
+
+
+def test_get_e_operation_by_name() -> None:
+    """Issue #9: EClass.get_e_operation() lookup."""
+    base = EClass("Base")
+    derived = EClass("Derived")
+    derived.e_super_types.append(base)
+
+    greet = EOperation("greet")
+    base.e_operations.add(greet)
+    work = EOperation("work")
+    derived.e_operations.add(work)
+
+    assert base.get_e_operation("greet") is greet
+    assert base.get_e_operation("work") is None
+    # Inherited lookup
+    assert derived.get_e_operation("greet") is greet
+    assert derived.get_e_operation("work") is work
+    assert derived.get_e_operation("missing") is None

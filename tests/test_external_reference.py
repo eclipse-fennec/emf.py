@@ -107,6 +107,71 @@ def test_resolve_nested_structural_feature_via_fragment_path() -> None:
     assert resolved is name
 
 
+def test_synthetic_get_uri_fragment_for_nested_operation() -> None:
+    """Issue #8: get_uri_fragment must produce a full path for nested elements."""
+    pkg = EPackage("domain", ns_uri="http://example.com/domain", ns_prefix="domain")
+    person = EClass("Person")
+    leave = EOperation("leave")
+    person.e_operations.add(leave)
+    name_attr = EAttribute("name", EcoreDataTypes.EString)
+    person.e_structural_features.add(name_attr)
+    pkg.e_classifiers.add(person)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/domain", pkg)
+    resource = rs.get_resource(URI.create_uri("http://example.com/domain"), False)
+    assert resource is not None
+
+    # Classifier fragment
+    assert resource.get_uri_fragment(person) == "//Person"
+    # Nested operation
+    assert resource.get_uri_fragment(leave) == "//Person/leave"
+    # Nested structural feature
+    assert resource.get_uri_fragment(name_attr) == "//Person/name"
+    # Package root
+    assert resource.get_uri_fragment(pkg) == "/"
+
+
+def test_synthetic_uri_fragment_roundtrip() -> None:
+    """Issue #8: get_uri_fragment → get_e_object must return the same object."""
+    pkg = EPackage("rt", ns_uri="http://example.com/rt", ns_prefix="rt")
+    person = EClass("Person")
+    leave = EOperation("leave")
+    person.e_operations.add(leave)
+    salary = EAttribute("salary", EcoreDataTypes.EDouble)
+    person.e_structural_features.add(salary)
+    pkg.e_classifiers.add(person)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/rt", pkg)
+    resource = rs.get_resource(URI.create_uri("http://example.com/rt"), False)
+    assert resource is not None
+
+    for obj in (pkg, person, leave, salary):
+        fragment = resource.get_uri_fragment(obj)
+        resolved = resource.get_e_object(fragment)
+        assert resolved is obj, f"Round-trip failed for {getattr(obj, 'name', obj)}: {fragment}"
+
+
+def test_synthetic_get_uri_fragment_for_subpackage() -> None:
+    """Subpackage elements should produce multi-segment fragments."""
+    root = EPackage("root", ns_uri="http://example.com/root", ns_prefix="root")
+    sub = EPackage("sub")
+    root.e_subpackages.add(sub)
+    cls = EClass("Foo")
+    sub.e_classifiers.add(cls)
+
+    rs = BasicResourceSet()
+    rs.get_package_registry().set("http://example.com/root", root)
+    resource = rs.get_resource(URI.create_uri("http://example.com/root"), False)
+    assert resource is not None
+
+    assert resource.get_uri_fragment(sub) == "//sub"
+    assert resource.get_uri_fragment(cls) == "//sub/Foo"
+    # Round-trip
+    assert resource.get_e_object("//sub/Foo") is cls
+
+
 def test_prefers_real_resource_over_synthetic_wrapper() -> None:
     """Regression for issue #4: a registered package already backed by a real,
     tracked resource must resolve through that resource (whose fragment
